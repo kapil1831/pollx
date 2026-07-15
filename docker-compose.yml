@@ -1,0 +1,78 @@
+version: "3.9"
+
+services:
+
+  redis:
+    image: redis:7.2-alpine
+    command: >
+      redis-server
+      --appendonly yes
+      --appendfsync everysec
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  ome:
+    build: ./order_matching_service
+    environment:
+      REDIS_ADDR: redis:6379
+      MARKETS: mkt-001,mkt-002
+      OME_GROUP: ome-workers
+    depends_on:
+      redis:
+        condition: service_healthy
+    restart: on-failure
+
+  order_service:
+    build: ./order_service
+    environment:
+      REDIS_URL: redis://redis:6379
+      DATABASE_URL: postgresql+asyncpg://pollx:pollx@postgres:5432/pollx
+    ports:
+      - "8001:8001"
+    depends_on:
+      redis:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+    restart: on-failure
+
+  portfolio_service:
+    build: ./portfolio_service
+    environment:
+      REDIS_URL: redis://redis:6379
+      DATABASE_URL: postgresql+asyncpg://pollx:pollx@postgres:5432/pollx
+    ports:
+      - "8002:8002"
+    depends_on:
+      redis:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+    restart: on-failure
+
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: pollx
+      POSTGRES_PASSWORD: pollx
+      POSTGRES_DB: pollx
+    ports:
+      - "5432:5432"
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pollx"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+volumes:
+  redis_data:
+  pg_data:
