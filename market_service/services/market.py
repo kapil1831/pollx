@@ -136,4 +136,16 @@ class MarketService:
         return market
 
     async def transition_expired_to_pending(self) -> None:
-        raise NotImplementedError
+        expired_markets = await self.market_repo.find_active_expired(datetime.now(timezone.utc))
+        for market in expired_markets:
+            async with self.session.begin():
+                market.status = MarketStatus.PENDING_RESOLUTION
+                await self.market_repo.update(market, auto_commit=False)
+                await self.event_repo.add(
+                    MarketEvent(
+                        market_id=market.id,
+                        kind=EventKind.MARKET_PENDING_RESOLUTION,
+                        meta_data={},
+                    ),
+                    auto_commit=False,
+                )
