@@ -61,14 +61,34 @@ class MarketService:
             )
         return market
 
-    async def update(self, market_id: str, payload: MarketUpdate):
-        raise NotImplementedError
+    async def update(self, market_id: str, payload: MarketUpdate) -> Market:
+        market = await self.get_by_id(market_id)
+        if market.status != MarketStatus.DRAFT:
+            raise HTTPException(409, "Market is not in DRAFT status")
+        market.title = payload.title
+        market.description = payload.description
+        market.resolution_date = payload.resolution_date
+        market.expiration_date = payload.expiration_date
+        market.category_id = payload.category_id
+        await self.market_repo.update(market)
+        return market
 
-    async def partial_update(self, market_id: str, payload: MarketPartialUpdate):
-        raise NotImplementedError
+    async def partial_update(self, market_id: str, payload: MarketPartialUpdate) -> Market:
+        market = await self.get_by_id(market_id)
+        if market.status != MarketStatus.DRAFT:
+            raise HTTPException(409, "Market is not in DRAFT status")
+        for field in ("title", "description", "resolution_date", "expiration_date", "category_id"):
+            value = getattr(payload, field)
+            if value is not None:
+                setattr(market, field, value)
+        await self.market_repo.update(market)
+        return market
 
     async def delete(self, market_id: str) -> None:
-        raise NotImplementedError
+        market = await self.get_by_id(market_id)
+        if market.status != MarketStatus.DRAFT:
+            raise HTTPException(409, "Market is not in DRAFT status")
+        await self.market_repo.delete(market_id)
 
     async def approve(self, market_id: str):
         raise NotImplementedError
