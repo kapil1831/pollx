@@ -1,10 +1,9 @@
-from typing import Annotated
+from typing import AsyncGenerator, Annotated
 
 from fastapi import Depends
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from db.database import get_session
-from repositories.category import CategoryRepository
 from repositories.event import EventRepository
 from repositories.market import MarketRepository
 from services.category import CategoryService
@@ -14,12 +13,14 @@ from services.market import MarketService
 DatabaseSession = Annotated[AsyncSession, Depends(get_session)]
 
 
-def provide_category_service(session: DatabaseSession) -> CategoryService:
-    return CategoryService(category_repo=CategoryRepository(session=session))
+async def provide_category_service(session: DatabaseSession) -> AsyncGenerator[CategoryService, None]:
+    async with CategoryService.new(session=session) as service:
+        yield service
 
 
-def provide_event_service(session: DatabaseSession) -> EventService:
-    return EventService(event_repo=EventRepository(session=session))
+async def provide_event_service(session: DatabaseSession) -> AsyncGenerator[EventService, None]:
+    async with EventService.new(session=session) as service:
+        yield service
 
 
 def provide_market_service(session: DatabaseSession) -> MarketService:
