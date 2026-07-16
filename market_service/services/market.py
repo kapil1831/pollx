@@ -28,11 +28,14 @@ class MarketService:
         self.event_repo = event_repo
         self.session = session
 
-    async def list_markets(self, filters: dict):
-        raise NotImplementedError
+    async def list_markets(self, filters: dict) -> list[Market]:
+        return await self.market_repo.list_markets(filters)
 
-    async def get_by_id(self, market_id: str):
-        raise NotImplementedError
+    async def get_by_id(self, market_id: str) -> Market:
+        market = await self.market_repo.get(market_id)
+        if market is None:
+            raise HTTPException(404, "Market not found")
+        return market
 
     async def create(self, payload: MarketCreate, created_by: str) -> Market:
         expiration_date = payload.expiration_date
