@@ -1,5 +1,5 @@
 # market_service/tests/services/test_event_service.py
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
@@ -13,7 +13,9 @@ pytestmark = pytest.mark.asyncio
 
 @pytest.fixture
 def service(mock_event_repo: AsyncMock) -> EventService:
-    return EventService(event_repo=mock_event_repo)
+    svc = EventService(session=MagicMock())
+    svc._repository_instance = mock_event_repo
+    return svc
 
 
 async def test_list_filters_by_market_id_kind_and_both(service, mock_event_repo):

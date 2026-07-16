@@ -1,5 +1,5 @@
 # market_service/tests/services/test_category_service.py
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 from sqlalchemy.exc import IntegrityError
@@ -14,7 +14,9 @@ pytestmark = pytest.mark.asyncio
 
 @pytest.fixture
 def service(mock_category_repo: AsyncMock) -> CategoryService:
-    return CategoryService(category_repo=mock_category_repo)
+    svc = CategoryService(session=MagicMock())
+    svc._repository_instance = mock_category_repo
+    return svc
 
 
 async def test_create_raises_409_on_duplicate_name(service, mock_category_repo):
