@@ -1,6 +1,8 @@
+from datetime import datetime, timedelta, timezone
+
 from fastapi import HTTPException
 
-from models.market import MarketStatus
+from models.market import EventKind, Market, MarketEvent, MarketStatus, Outcome
 from repositories.event import EventRepository
 from repositories.market import MarketRepository
 from schemas.market import MarketCreate, MarketPartialUpdate, MarketUpdate
@@ -32,8 +34,29 @@ class MarketService:
     async def get_by_id(self, market_id: str):
         raise NotImplementedError
 
-    async def create(self, payload: MarketCreate, created_by: str):
-        raise NotImplementedError
+    async def create(self, payload: MarketCreate, created_by: str) -> Market:
+        expiration_date = payload.expiration_date
+        if expiration_date is None:
+            expiration_date = datetime.now(timezone.utc) + timedelta(days=30)
+
+        market = Market(
+            title=payload.title,
+            description=payload.description,
+            category_id=payload.category_id,
+            status=MarketStatus.DRAFT,
+            resolution_date=payload.resolution_date,
+            expiration_date=expiration_date,
+            created_by=created_by,
+        )
+        market.outcomes = [Outcome(name="yes"), Outcome(name="no")]
+
+        async with self.session.begin():
+            await self.market_repo.add(market, auto_commit=False)
+            await self.event_repo.add(
+                MarketEvent(market_id=market.id, kind=EventKind.MARKET_CREATED, meta_data={}),
+                auto_commit=False,
+            )
+        return market
 
     async def update(self, market_id: str, payload: MarketUpdate):
         raise NotImplementedError
