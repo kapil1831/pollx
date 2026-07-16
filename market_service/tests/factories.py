@@ -57,3 +57,6 @@ class MarketEventFactory(factory.alchemy.SQLAlchemyModelFactory):
     kind = "MARKET_CREATED"
     market_id = factory.Sequence(lambda n: f"market-{n}")
     meta_data = factory.LazyFunction(dict)
+    # created_at is also a DB-only default (BaseModel.created_at fires on INSERT); EventRead
+    # requires a non-optional created_at, so .build()-only tests need it set explicitly too.
+    created_at = factory.LazyFunction(lambda: datetime.now(timezone.utc))
