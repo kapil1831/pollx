@@ -90,14 +90,50 @@ class MarketService:
             raise HTTPException(409, "Market is not in DRAFT status")
         await self.market_repo.delete(market_id)
 
-    async def approve(self, market_id: str):
-        raise NotImplementedError
+    async def approve(self, market_id: str) -> Market:
+        market = await self.get_by_id(market_id)
+        _assert_transition(market, MarketStatus.ACTIVE)
+        async with self.session.begin():
+            market.status = MarketStatus.ACTIVE
+            await self.market_repo.update(market, auto_commit=False)
+            await self.event_repo.add(
+                MarketEvent(
+                    market_id=market_id, kind=EventKind.MARKET_UPDATED, meta_data={"status": "active"}
+                ),
+                auto_commit=False,
+            )
+        return market
 
-    async def close(self, market_id: str):
-        raise NotImplementedError
+    async def close(self, market_id: str) -> Market:
+        market = await self.get_by_id(market_id)
+        _assert_transition(market, MarketStatus.CLOSED)
+        async with self.session.begin():
+            market.status = MarketStatus.CLOSED
+            await self.market_repo.update(market, auto_commit=False)
+            await self.event_repo.add(
+                MarketEvent(market_id=market_id, kind=EventKind.MARKET_CLOSED, meta_data={}),
+                auto_commit=False,
+            )
+        return market
 
-    async def resolve(self, market_id: str, outcome_id: str):
-        raise NotImplementedError
+    async def resolve(self, market_id: str, outcome_id: str) -> Market:
+        market = await self.get_by_id(market_id)
+        _assert_transition(market, MarketStatus.RESOLVED)
+
+        valid_outcome_ids = {o.id for o in market.outcomes}
+        if outcome_id not in valid_outcome_ids:
+            raise HTTPException(400, "outcome_id does not belong to this market")
+
+        async with self.session.begin():
+            market.status = MarketStatus.RESOLVED
+            market.resolution_outcome_id = outcome_id
+            market.resolution_date = datetime.now(timezone.utc)
+            await self.market_repo.update(market, auto_commit=False)
+            await self.event_repo.add(
+                MarketEvent(market_id=market_id, kind=EventKind.MARKET_RESOLVED, meta_data={}),
+                auto_commit=False,
+            )
+        return market
 
     async def transition_expired_to_pending(self) -> None:
         raise NotImplementedError
